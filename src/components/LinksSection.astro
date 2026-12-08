@@ -1,340 +1,108 @@
 ---
-// src/components/LinksSection.astro
-const mdResources = Object.entries(import.meta.glob('../pages/recursos/*.md', { eager: true })).map(([path, res]: any) => ({
+const mdResources = Object.entries(import.meta.glob("../pages/recursos/*.md", { eager: true })).map(([path, res]: any) => ({
   ...res,
-  slug: path.split('/').pop().replace('.md', '')
+  slug: path.split("/").pop().replace(".md", ""),
 }));
-const astroResources = Object.values(import.meta.glob('../pages/recursos/*.astro', { eager: true }));
+const astroResources = Object.values(import.meta.glob("../pages/recursos/*.astro", { eager: true }));
 
-// Mapping for .astro files that don't have frontmatter
-const astroMetadata: Record<string, { title: string; description: string; icon: string }> = {
-  'horario': {
-    title: 'Horario de clases',
-    description: '¡No te pierdas las clases! Consulta el horario oficial actualizado.',
-    icon: 'fa-clock'
+const astroMetadata: Record<string, { title: string; description: string }> = {
+  horario: {
+    title: "Horario de clases",
+    description: "Consulta el horario oficial actualizado por día.",
   },
-  'calendarioescolar': {
-    title: 'Calendario Escolar',
-    description: 'Mantente al tanto de los festivos y días no lectivos del curso.',
-    icon: 'fa-calendar-days'
+  calendarioescolar: {
+    title: "Calendario Escolar",
+    description: "Festivos y días no lectivos del curso.",
   },
-  'aplazaex': {
-    title: 'Derecho a Exámenes',
-    description: 'Tus derechos ante huelgas: aplazamientos y normativa vigente.',
-    icon: 'fa-scale-balanced'
+  aplazaex: {
+    title: "Derecho a Exámenes",
+    description: "Tus derechos ante huelgas: aplazamientos y normativa.",
   },
 };
 
-// Iconos por slug de los .md (Font Awesome)
-const mdIcons: Record<string, string> = {
-  'aplazo-examen': 'fa-file-signature',
-  'beber-agua': 'fa-glass-water',
-  'convocamoshuelga': 'fa-bullhorn',
-  'ejemplo-guia': 'fa-book-open',
-};
-
-// Enlaces externos manuales
 const externalLinks = [
   {
-    url: 'https://www.edu.xunta.gal/centros/iessardineira/system/files/u160/curso2025_26/directiva/NOF%20actualizado%202025_26.pdf',
-    title: 'Normas de organización y funcionamiento (NOF)',
-    description: 'Normativa vigente.',
-    icon: 'fa-file-pdf'
+    url: "https://www.edu.xunta.gal/centros/iessardineira/system/files/u160/curso2025_26/directiva/NOF%20actualizado%202025_26.pdf",
+    title: "Normas de organización y funcionamiento (NOF)",
+    description: "Normativa vigente.",
   },
   {
-    url: 'https://www.edu.xunta.gal/centros/iessardineira/system/files/u2/curso2024_25/directiva/Plan%20de%20convivencia%20IES%20A%20Sardin%CC%83eira.pdf',
-    title: 'Plan de convivencia',
-    description: 'Que modifica el NOF.',
-    icon: 'fa-handshake'
-  }
+    url: "https://www.edu.xunta.gal/centros/iessardineira/system/files/u2/curso2024_25/directiva/Plan%20de%20convivencia%20IES%20A%20Sardin%CC%83eira.pdf",
+    title: "Plan de convivencia",
+    description: "Modificaciones al NOF.",
+  },
 ];
 
 interface Resource {
   url: string;
   title: string;
   description: string;
-  icon: string;
   isExternal: boolean;
 }
 
-interface Category {
-  name: string;
-  icon: string;
-  resources: Resource[];
-}
-
-// URLs de recursos internos
 const internalResources: Resource[] = [
   ...mdResources.map((res: any) => ({
     url: res.url,
-    title: res.frontmatter?.title || 'Recurso',
-    description: res.frontmatter?.description || 'Haz clic para leer más sobre este recurso.',
-    icon: mdIcons[res.slug] || 'fa-file-lines',
-    isExternal: false
+    title: res.frontmatter?.title || "Recurso",
+    description: res.frontmatter?.description || "",
+    isExternal: false,
   })),
   ...astroResources.map((res: any) => {
-    const filename = res.file.split('/').pop().replace('.astro', '');
-    const meta = astroMetadata[filename] || { title: filename, description: 'Recurso del centro', icon: 'fa-file-lines' };
+    const filename = res.file.split("/").pop().replace(".astro", "");
+    const meta = astroMetadata[filename] || { title: filename, description: "Recurso del centro" };
     return {
       url: `/recursos/${filename}`,
       title: meta.title,
       description: meta.description,
-      icon: meta.icon,
-      isExternal: false
+      isExternal: false,
     };
   }),
 ];
 
-const allInternal = [
+const allResources: Resource[] = [
   ...internalResources,
-  ...externalLinks.map(l => ({ ...l, isExternal: true }))
-].filter(res => !res.url?.includes('ejemplo-guia'));
+  ...externalLinks.map((l) => ({ ...l, isExternal: true })),
+].filter((res) => !res.url?.includes("ejemplo-guia"));
 
-// Categorías: asignar cada recurso por su url
-const categoryDefs: { name: string; icon: string; urls: string[] }[] = [
+const categoryDefs: { name: string; urls: string[] }[] = [
   {
-    name: 'Horarios y calendario',
-    icon: 'fa-calendar-days',
-    urls: ['/recursos/horario', '/recursos/calendarioescolar']
+    name: "Horarios y calendario",
+    urls: ["/recursos/horario", "/recursos/calendarioescolar"],
   },
   {
-    name: 'Derechos del alumnado',
-    icon: 'fa-scale-balanced',
-    urls: ['/recursos/aplazo-examen', '/recursos/convocamoshuelga', '/recursos/beber-agua']
-  },
-  {
-    name: 'Documentación del centro',
-    icon: 'fa-folder-open',
-    urls: externalLinks.map(l => l.url)
+    name: "Guías y derechos del alumnado",
+    urls: ["/recursos/aplazo-examen", "/recursos/beber-agua", "/recursos/convocamoshuelga"],
   },
 ];
 
-const assigned = new Set<string>();
-const categories: Category[] = categoryDefs
-  .map(cat => {
-    const resources = allInternal.filter(r => {
-      const match = cat.urls.some(u => r.url.includes(u));
-      if (match) assigned.add(r.url);
-      return match;
-    });
-    return { name: cat.name, icon: cat.icon, resources };
-  })
-  .filter(cat => cat.resources.length > 0);
+const assignedUrls = new Set(categoryDefs.flatMap((c) => c.urls));
 
-// Recursos sin categoría
-const rest = allInternal.filter(r => !assigned.has(r.url));
-if (rest.length > 0) {
-  categories.push({ name: 'Otros recursos', icon: 'fa-ellipsis', resources: rest });
-}
+const categories = [
+  ...categoryDefs.map((def) => ({
+    name: def.name,
+    resources: allResources.filter((r) => def.urls.includes(r.url)),
+  })),
+  {
+    name: "Normativa y otros enlaces",
+    resources: allResources.filter((r) => !assignedUrls.has(r.url)),
+  },
+].filter((c) => c.resources.length > 0);
 ---
 
-<section class="links-section" id="links">
-  <div class="container">
-    <div class="section-header">
-      <h2 class="section-title">Recursos de interés</h2>
-    </div>
-
-    {categories.map(category => (
-      <div class="category">
-        <div class="category-header">
-          <span class="category-icon"><i class={`fas ${category.icon}`}></i></span>
-          <h3>{category.name}</h3>
-        </div>
-        <div class="links-grid">
-          {category.resources.map(resource => (
-            <a
-              href={resource.url}
-              class="link-card"
-              target={resource.isExternal ? "_blank" : undefined}
-              rel={resource.isExternal ? "noopener noreferrer" : undefined}
-            >
-              <span class="card-icon"><i class={`fas ${resource.icon}`}></i></span>
-              <div class="card-text">
-                <h3>{resource.title}</h3>
-                <p>{resource.description}</p>
-              </div>
-              <i class="fas fa-chevron-right card-arrow"></i>
-            </a>
-          ))}
-        </div>
-      </div>
-    ))}
-  </div>
-</section>
-
-<style>
-  .links-section {
-    padding: 80px 0;
-    background-color: #f8fafc;
-  }
-
-  .container {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 24px;
-  }
-
-  .section-header {
-    margin-bottom: 48px;
-    text-align: center;
-  }
-
-  .section-title {
-    font-size: 2.5rem;
-    font-weight: 700;
-    background: linear-gradient(45deg, #2000ad, #003d99);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-  }
-
-  .category {
-    margin-bottom: 48px;
-  }
-
-  .category:last-child {
-    margin-bottom: 0;
-  }
-
-  .category-header {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 20px;
-    padding-left: 4px;
-  }
-
-  .category-icon {
-    width: 40px;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #2000ad;
-    color: white;
-    border-radius: 12px;
-    font-size: 1rem;
-    flex-shrink: 0;
-  }
-
-  .category-header h3 {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: #1e293b;
-    margin: 0;
-  }
-
-  .links-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    gap: 16px;
-  }
-
-  .link-card {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    background: white;
-    border-radius: 16px;
-    padding: 20px 24px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
-    border: 1px solid rgba(0, 0, 0, 0.05);
-    transition: all 0.25s ease;
-    text-decoration: none;
-    color: inherit;
-  }
-
-  .link-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 10px 30px rgba(32, 0, 173, 0.12);
-    border-color: rgba(32, 0, 173, 0.2);
-  }
-
-  .link-card:active {
-    transform: scale(0.98);
-  }
-
-  .card-icon {
-    width: 48px;
-    height: 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: #eef2ff;
-    color: #2000ad;
-    border-radius: 12px;
-    font-size: 1.25rem;
-    flex-shrink: 0;
-  }
-
-  .card-text {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .link-card h3 {
-    font-size: 1.1rem;
-    font-weight: 600;
-    color: #1f2937;
-    margin: 0 0 4px 0;
-  }
-
-  .link-card p {
-    color: #64748b;
-    line-height: 1.5;
-    margin: 0;
-    font-size: 0.9rem;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .card-arrow {
-    color: #cbd5e1;
-    font-size: 0.85rem;
-    flex-shrink: 0;
-    transition: transform 0.25s ease, color 0.25s ease;
-  }
-
-  .link-card:hover .card-arrow {
-    color: #2000ad;
-    transform: translateX(4px);
-  }
-
-  @media (max-width: 768px) {
-    .links-section {
-      padding: 60px 0;
-    }
-
-    .container {
-      padding: 0 16px;
-    }
-
-    .section-title {
-      font-size: 2rem;
-    }
-
-    .links-grid {
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
-
-    /* Tarjetas grandes y cómodas para tocar en móvil */
-    .link-card {
-      padding: 18px 16px;
-      min-height: 72px;
-      border-radius: 14px;
-    }
-
-    .card-icon {
-      width: 44px;
-      height: 44px;
-      font-size: 1.1rem;
-    }
-
-    .link-card h3 {
-      font-size: 1.05rem;
-    }
-  }
-</style>
+<h2 id="enlaces">Recursos y Enlaces Útiles</h2>
+{categories.map((cat) => (
+  <fieldset>
+    <legend>{cat.name}</legend>
+    <ul>
+      {cat.resources.map((res) => (
+        <li>
+          <a href={res.url} target={res.isExternal ? "_blank" : undefined}>
+            <strong>{res.title}</strong>
+          </a>
+          {res.isExternal && <span class="muted"> [PDF/Externo]</span>}
+          {res.description && <span class="muted"> — {res.description}</span>}
+        </li>
+      ))}
+    </ul>
+  </fieldset>
+))}

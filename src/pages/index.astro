@@ -1,74 +1,64 @@
 ---
 import Layout from "../layouts/Layout.astro";
-import HeroCarousel from "../components/Hero.astro";
-import Navigation from "../components/Navigation.astro";
-import LinksSection from "../components/LinksSection.astro";
-import FAQSection from "../components/FAQSection.astro";
-import MoodleNotifierBanner from "../components/MoodleNotifierBanner.astro";
 import NewsSection from "../components/NewsSection.astro";
-import CountdownBanner from "../components/CountdownBanner.astro";
-import Footer from "../components/Footer.astro";
 import CalendarioExamenes from "../components/CalendarioExamenes.astro";
-import CalendarioExtraordinaria from "../components/CalendarioExtraordinaria.astro";
 import Eventos from "../components/Eventos.astro";
-import DisclaimerPopup from "../components/DisclaimerPopup.astro";
-import CampaignPopup from "../components/CampaignPopup.astro";
-import LostHours from "../components/LostHours.astro";
-import NotificationSettings from "../components/NotificationSettings.astro";
-import ChatBot from "../components/ChatBot.astro";
-import TelegramFloatingBtn from "../components/TelegramFloatingBtn.astro";
-import FloatingActionGroup from "../components/FloatingActionGroup.astro";
-import AbsencesNotice from "../components/AbsencesNotice.astro";
-
+import LinksSection from "../components/LinksSection.astro";
 import { db } from "../lib/firebase/server";
-import { Timestamp } from "firebase-admin/firestore";
+import { verifyAdminSessionToken } from "../lib/auth";
 
-let todayCount = 0;
+const sessionCookie = Astro.cookies.get("session")?.value;
+const isAdmin = verifyAdminSessionToken(sessionCookie);
+
+const todayStr = new Date().toISOString().split("T")[0];
+let upcomingExamCount = 0;
+let upcomingEventCount = 0;
+let newsCount = 0;
+
 try {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    const snapshot = await db
-        .collection("absences")
-        .where("date", ">=", Timestamp.fromDate(today))
-        .where("date", "<", Timestamp.fromDate(tomorrow))
-        .get();
-    todayCount = snapshot.size;
-} catch (e) {
-    console.error("Error fetching today absences", e);
+  const [examsSnap, eventsSnap, newsSnap] = await Promise.all([
+    db.collection("calendar_events").where("type", "==", "exam").where("date", ">=", todayStr).get(),
+    db.collection("calendar_events").where("type", "==", "event").where("date", ">=", todayStr).get(),
+    db.collection("news").get(),
+  ]);
+  upcomingExamCount = examsSnap.size;
+  upcomingEventCount = eventsSnap.size;
+  newsCount = newsSnap.size;
+} catch (error) {
+  console.error("Error fetching summary counts:", error);
 }
 ---
 
-<Layout>
-    <Navigation />
-    <!-- <CountdownBanner /> -->
-    <HeroCarousel />
+<Layout isAdmin={isAdmin}>
+  <fieldset>
+    <legend>Bienvenidos a 2º Bachillerato</legend>
+    <p>
+      Portal ligero de noticias, calendario de exámenes, eventos y recursos para
+      <strong>2º Bach IES Sardiñeira</strong>. Diseñado para cargar rápido en
+      <strong>Nokia E51 (S60)</strong>, Opera Mini y pantallas pequeñas, sin JavaScript pesado.
+    </p>
+    <p style="margin-bottom:0;">
+      <span class="tag">Exámenes próximos: {upcomingExamCount}</span>
+      {" "}
+      <span class="tag-green">Eventos próximos: {upcomingEventCount}</span>
+      {" "}
+      <span class="tag">Noticias: {newsCount}</span>
+    </p>
+  </fieldset>
 
-    <!-- <MoodleNotifierBanner /> -->
+  <fieldset>
+    <legend>Acceso rápido</legend>
+    <ul>
+      <li><a href="#noticias"><strong>Últimas noticias</strong></a></li>
+      <li><a href="#examenes"><strong>Calendario de exámenes</strong></a> · <a href="/api/exams.ics">Suscripción .ics</a></li>
+      <li><a href="#eventos"><strong>Eventos del curso</strong></a></li>
+      <li><a href="/recursos/horario"><strong>Horario de clases</strong></a></li>
+      <li><a href="#enlaces"><strong>Guías y normativa</strong></a></li>
+    </ul>
+  </fieldset>
 
-    <!-- <AbsencesNotice todayCount={todayCount} />-->
-
-     <NewsSection />
-    <CalendarioExamenes /> 
-
-    <!--   <CalendarioExtraordinaria />
- -->   
-
-    	<Eventos /> 
-
-    <LinksSection /> 
-   <!--  <FAQSection /> -->
-
-    <Footer />
-    <!-- <CampaignPopup /> -->
-  <FloatingActionGroup>
-        <ChatBot />
-        <NotificationSettings />
-        <TelegramFloatingBtn />
-    </FloatingActionGroup> 
-    <script>
-        import "../scripts/main.js";
-    </script>
+  <NewsSection />
+  <CalendarioExamenes />
+  <Eventos />
+  <LinksSection />
 </Layout>

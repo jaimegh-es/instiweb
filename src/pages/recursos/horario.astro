@@ -1,350 +1,91 @@
 ---
-import ResourceLayout from '../../layouts/ResourceLayout.astro';
-import { SCHEDULE } from '../../data/schedule';
+import ResourceLayout from "../../layouts/ResourceLayout.astro";
+import { SCHEDULE } from "../../data/schedule";
 
-const days = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+const days = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const diaParam = Astro.url.searchParams.get("dia");
+const todayDay = new Date().getDay();
+const defaultDay = todayDay >= 1 && todayDay <= 5 ? todayDay : 1;
+const selectedDay = diaParam && Number(diaParam) >= 1 && Number(diaParam) <= 5 ? Number(diaParam) : defaultDay;
+const showAll = diaParam === "todos";
+
+const daysToRender = showAll ? [1, 2, 3, 4, 5] : [selectedDay];
 ---
 
-<ResourceLayout title="Horario de clases" description="Digitalizado y siempre a mano.">
-  <div class="schedule-container">
-    <div class="day-selector">
-      {days.slice(1, 6).map((day, index) => (
-        <button class="day-btn" data-day={index + 1}>{day}</button>
-      ))}
-    </div>
-
-    <div id="schedule-list" class="schedule-list">
-      <!-- Se llena via JS -->
-    </div>
+<ResourceLayout title="Horario de clases" description="Digitalizado y siempre a mano (sin JavaScript).">
+  <div style="margin-bottom:10px;font-size:11px;line-height:1.8;">
+    <strong>Día:</strong>{" "}
+    {[1, 2, 3, 4, 5].map((d) => (
+      <>
+        <a
+          href={`/recursos/horario?dia=${d}`}
+          style={!showAll && selectedDay === d ? "font-weight:bold;color:#cc0000;text-decoration:underline;" : "font-weight:bold;"}
+        >
+          {days[d]}
+        </a>
+        {" | "}
+      </>
+    ))}
+    <a
+      href="/recursos/horario?dia=todos"
+      style={showAll ? "font-weight:bold;color:#cc0000;text-decoration:underline;" : "font-weight:bold;"}
+    >
+      Ver toda la semana
+    </a>
   </div>
 
-  <template id="period-template">
-    <div class="period-card">
-      <div class="period-time">
-        <span class="start"></span>
-        <span class="separator">-</span>
-        <span class="end"></span>
-      </div>
-      <div class="period-content">
-        <!-- Subjects go here -->
-      </div>
-    </div>
-  </template>
+  {daysToRender.map((dayIdx) => {
+    const daySchedule = SCHEDULE[dayIdx] || [];
+    return (
+      <fieldset>
+        <legend>{days[dayIdx]}</legend>
+        {daySchedule.length > 0 ? (
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:28%;">Hora</th>
+                <th>Asignaturas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {daySchedule.map((period) => (
+                <tr>
+                  <td>
+                    <strong>{period.start}</strong><br />
+                    <span class="muted">{period.end}</span>
+                  </td>
+                  <td>
+                    {period.isBreak ? (
+                      <span class="tag-green">Recreo / Descanso</span>
+                    ) : (
+                      <div>
+                        {period.block && (
+                          <div class="muted" style="margin-bottom:2px;">
+                            <em>{period.block}</em>
+                          </div>
+                        )}
+                        {period.subjects.map((sub, idx) => (
+                          <div style={idx > 0 ? "border-top:1px dashed #dddddd;padding-top:3px;margin-top:3px;" : ""}>
+                            <strong>{sub.name}</strong>
+                            {sub.room && <span class="tag">{sub.room}</span>}
+                            {sub.teacher && <div class="muted">{sub.teacher}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p class="muted">No hay clases programadas.</p>
+        )}
+      </fieldset>
+    );
+  })}
 
-  <template id="subject-template">
-    <div class="subject-info">
-      <div class="subject-header">
-        <span class="subject-name"></span>
-        <span class="subject-room"></span>
-      </div>
-      <div class="subject-details">
-        <span class="subject-teacher"></span>
-      </div>
-    </div>
-  </template>
-
-  <template id="break-template">
-    <div class="period-card break">
-      <div class="period-time">
-        <span class="start"></span>
-        <span class="end"></span>
-      </div>
-      <div class="period-content">
-        <span class="break-label">Recreo / Descanso</span>
-      </div>
-    </div>
-  </template>
-
-  <p class="schedule-note">
-    Los bloques de modalidad y optativas se imparten en paralelo: cada alumno
-    asiste únicamente a la materia que le corresponde según su matrícula.
+  <p class="muted">
+    Los bloques de modalidad y optativas se imparten en paralelo: cada alumno asiste únicamente a la materia que le corresponde según su matrícula.
   </p>
 </ResourceLayout>
-
-<script define:vars={{ SCHEDULE }}>
-  const scheduleList = document.getElementById('schedule-list');
-  const dayButtons = document.querySelectorAll('.day-btn');
-  const periodTemplate = document.getElementById('period-template');
-  const subjectTemplate = document.getElementById('subject-template');
-  const breakTemplate = document.getElementById('break-template');
-
-  function renderDay(dayIndex) {
-    scheduleList.innerHTML = '';
-    const daySchedule = SCHEDULE[dayIndex];
-
-    if (!daySchedule) {
-      scheduleList.innerHTML = '<p class="no-classes">No hay clases programadas para hoy.</p>';
-      return;
-    }
-
-    daySchedule.forEach(period => {
-      if (period.isBreak) {
-        const clone = breakTemplate.content.cloneNode(true);
-        clone.querySelector('.start').textContent = period.start;
-        clone.querySelector('.end').textContent = period.end;
-        scheduleList.appendChild(clone);
-      } else {
-        const clone = periodTemplate.content.cloneNode(true);
-        clone.querySelector('.start').textContent = period.start;
-        clone.querySelector('.end').textContent = period.end;
-        
-        const content = clone.querySelector('.period-content');
-
-        if (period.block) {
-          const blockLabel = document.createElement('span');
-          blockLabel.className = 'block-label';
-          blockLabel.textContent = period.block;
-          content.appendChild(blockLabel);
-        }
-
-        period.subjects.forEach(sub => {
-          const subClone = subjectTemplate.content.cloneNode(true);
-          subClone.querySelector('.subject-name').textContent = sub.name;
-          const roomEl = subClone.querySelector('.subject-room');
-          if (sub.room) {
-            roomEl.textContent = sub.room;
-          } else {
-            roomEl.style.display = 'none';
-          }
-          subClone.querySelector('.subject-teacher').textContent = sub.teacher;
-          content.appendChild(subClone);
-        });
-        
-        scheduleList.appendChild(clone);
-      }
-    });
-
-    // Update buttons
-    dayButtons.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.day == dayIndex);
-    });
-  }
-
-  // Initial day (today or Monday if weekend)
-  let today = new Date().getDay();
-  if (today === 0 || today === 6) today = 1;
-  renderDay(today);
-
-  // Click handlers
-  dayButtons.forEach(btn => {
-    btn.addEventListener('click', () => renderDay(parseInt(btn.dataset.day)));
-  });
-</script>
-
-<style>
-  .schedule-container {
-    max-width: 800px;
-    margin: 0 auto;
-  }
-
-  .day-selector {
-    display: flex;
-    gap: 0.75rem;
-    margin-bottom: 2.5rem;
-    overflow-x: auto;
-    padding: 0.5rem 0.25rem;
-    scrollbar-width: none;
-    justify-content: center;
-  }
-  
-  .day-selector::-webkit-scrollbar { display: none; }
-
-  .day-btn {
-    padding: 0.6rem 1.5rem;
-    border: 1px solid #e2e8f0;
-    background: white;
-    border-radius: 9999px;
-    cursor: pointer;
-    font-weight: 600;
-    font-size: 0.95rem;
-    transition: all 0.2s;
-    color: #64748b;
-    white-space: nowrap;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-  }
-
-  .day-btn:hover {
-    border-color: #2000ad;
-    color: #2000ad;
-    transform: translateY(-1px);
-  }
-
-  .day-btn.active {
-    background: #2000ad;
-    color: white;
-    border-color: #2000ad;
-    box-shadow: 0 4px 12px rgba(32, 0, 173, 0.2);
-  }
-
-  .schedule-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1.25rem;
-  }
-
-  .period-card {
-    display: grid;
-    grid-template-columns: 110px 1fr;
-    background: #ffffff;
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.03);
-    border: 1px solid #f1f5f9;
-    animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-    transition: transform 0.2s, box-shadow 0.2s;
-  }
-
-  .period-card:hover {
-    transform: translateX(4px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.05);
-  }
-
-  .period-card.break {
-    background: #f8fafc;
-    border: 1px dashed #cbd5e1;
-    box-shadow: none;
-  }
-
-  .period-card.break:hover {
-    transform: none;
-  }
-
-  .period-time {
-    background: #f8fafc;
-    padding: 1.25rem;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    color: #1e293b;
-    border-right: 1px solid #f1f5f9;
-    font-size: 0.95rem;
-  }
-
-  .period-card.break .period-time {
-    background: #f1f5f9;
-    color: #64748b;
-  }
-
-  .period-content {
-    padding: 1.25rem 1.5rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    justify-content: center;
-  }
-
-  .subject-info {
-    position: relative;
-  }
-
-  .subject-info:not(:last-child) {
-    border-bottom: 1px solid #f1f5f9;
-    padding-bottom: 0.75rem;
-  }
-
-  .subject-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.25rem;
-  }
-
-  .subject-name {
-    font-weight: 700;
-    font-size: 1.15rem;
-    color: #0f172a;
-    letter-spacing: -0.01em;
-  }
-
-  .subject-room {
-    background: #eef2ff;
-    color: #2000ad;
-    padding: 0.25rem 0.75rem;
-    border-radius: 8px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
-  .subject-teacher {
-    font-size: 0.95rem;
-    color: #64748b;
-    font-weight: 500;
-  }
-
-  .block-label {
-    display: inline-block;
-    background: #f0fdf4;
-    color: #166534;
-    border: 1px solid #bbf7d0;
-    padding: 0.2rem 0.7rem;
-    border-radius: 8px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    align-self: flex-start;
-  }
-
-  .schedule-note {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-left: 4px solid #2000ad;
-    border-radius: 10px;
-    padding: 0.85rem 1rem;
-    color: #64748b;
-    font-size: 0.9rem;
-    line-height: 1.5;
-    margin-bottom: 1.5rem;
-  }
-
-  .break-label {
-    font-weight: 700;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    font-size: 0.85rem;
-  }
-
-  @keyframes slideUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  .no-classes {
-    text-align: center;
-    padding: 4rem 2rem;
-    color: #94a3b8;
-    font-style: italic;
-    background: #f8fafc;
-    border-radius: 16px;
-    border: 1px dashed #e2e8f0;
-  }
-
-  @media (max-width: 640px) {
-    .day-selector {
-      justify-content: flex-start;
-      padding-left: 0.5rem;
-    }
-    
-    .period-card {
-      grid-template-columns: 90px 1fr;
-    }
-
-    .period-time {
-      font-size: 0.85rem;
-      padding: 0.75rem;
-    }
-
-    .period-content {
-      padding: 1rem;
-    }
-
-    .subject-name {
-      font-size: 1.05rem;
-    }
-  }
-
-</style>

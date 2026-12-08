@@ -1,16 +1,50 @@
 import type { APIRoute } from "astro";
 import { auth, db } from "../../../lib/firebase/server";
 import { ADMIN_EMAIL } from "../../../lib/constants";
+import { createAdminSessionToken, getAdminPassword, verifyAdminPassword } from "../../../lib/auth";
 
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
-  const { idToken } = await request.json();
+  const contentType = request.headers.get("content-type") || "";
+  const url = new URL(request.url);
+  const isHttps = url.protocol === "https:";
 
-  if (!idToken) {
-    return new Response("No token provided", { status: 401 });
+  // Standard HTML form login with ADMIN_PASSWORD (Nokia E51 / zero-JS compatible)
+  if (!contentType.includes("application/json")) {
+    try {
+      const formData = await request.formData();
+      const password = String(formData.get("password") || "");
+
+      if (!getAdminPassword()) {
+        return redirect("/login?error=unconfigured");
+      }
+
+      if (!verifyAdminPassword(password)) {
+        return redirect("/login?error=invalid");
+      }
+
+      const token = createAdminSessionToken();
+      cookies.set("session", token, {
+        path: "/",
+        httpOnly: true,
+        secure: isHttps,
+        sameSite: "lax",
+        maxAge: 60 * 60 * 24 * 7,
+      });
+
+      return redirect("/dashboard/admin");
+    } catch (error) {
+      console.error("Error in password signin:", error);
+      return redirect("/login?error=server");
+    }
   }
 
+  // Legacy JSON idToken login (Firebase Auth)
   try {
-    // Verify the token first to get the UID and Email securely
+    const { idToken } = await request.json();
+    if (!idToken) {
+      return new Response("No token provided", { status: 401 });
+    }
+
     const decodedToken = await auth.verifyIdToken(idToken);
     const { uid, email } = decodedToken;
 
@@ -18,43 +52,39 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       return new Response("Email required", { status: 400 });
     }
 
-    // Check if user exists in Firestore
     const userRef = db.collection("users").doc(uid);
     const userDoc = await userRef.get();
 
     let role = "user";
     if (email === ADMIN_EMAIL) {
-        role = "admin";
+      role = "admin";
     }
 
     if (userDoc.exists) {
-        const userData = userDoc.data();
-        if (userData?.banned) {
-            return new Response("User is banned", { status: 403 });
-        }
-        // Update role if it changed (e.g. became admin)
-        if (userData?.role !== role) {
-            await userRef.update({ role });
-        }
+      const userData = userDoc.data();
+      if (userData?.banned) {
+        return new Response("User is banned", { status: 403 });
+      }
+      if (userData?.role !== role) {
+        await userRef.update({ role });
+      }
     } else {
-        // Create new user
-        await userRef.set({
-            email,
-            role,
-            banned: false,
-            createdAt: new Date(),
-        });
+      await userRef.set({
+        email,
+        role,
+        banned: false,
+        createdAt: new Date(),
+      });
     }
 
-    // 5 days expiration
-    const expiresIn = 60 * 60 * 24 * 5 * 1000; 
+    const expiresIn = 60 * 60 * 24 * 5 * 1000;
     const sessionCookie = await auth.createSessionCookie(idToken, { expiresIn });
 
     cookies.set("session", sessionCookie, {
       path: "/",
       httpOnly: true,
-      secure: true,
-      sameSite: "strict",
+      secure: isHttps,
+      sameSite: "lax",
       maxAge: expiresIn / 1000,
     });
 
