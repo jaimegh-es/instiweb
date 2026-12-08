@@ -1,0 +1,13 @@
+---
+import MobileLayout from "../../layouts/MobileLayout.astro";
+import Eventos from "../../components/mobile/Eventos.astro";
+import { verifyAdminSessionToken } from "../../lib/auth";
+
+const isAdmin = verifyAdminSessionToken(Astro.cookies.get("session")?.value);
+---
+
+<MobileLayout title="Todos los Eventos | 2 Bach IES Sardiñeira" isAdmin={isAdmin}>
+  <p><a href="/m">&laquo; Volver al inicio</a></p>
+  <Eventos showAll={true} />
+  <p><a href="/m">&laquo; Volver al inicio</a></p>
+</MobileLayout>

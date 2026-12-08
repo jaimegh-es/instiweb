@@ -312,6 +312,45 @@ textarea {
   height: 12px;
 }
 
+.cal-grid {
+  width: 100%;
+  max-width: 320px;
+  border-collapse: collapse;
+  margin: 4px 0 8px 0;
+  font-size: 11px;
+  table-layout: fixed;
+}
+
+.cal-grid th,
+.cal-grid td {
+  border: 1px solid #bbbbbb;
+  padding: 3px 1px;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.cal-grid th {
+  background: #eef2f9;
+  color: #003399;
+  font-weight: bold;
+}
+
+.cal-grid td.cal-empty {
+  background: #f3f3f3;
+}
+
+.cal-grid td.cal-active {
+  background: #003399;
+  color: #ffffff;
+  font-weight: bold;
+}
+
+.cal-grid td.cal-active a {
+  color: #ffffff;
+  text-decoration: none;
+  display: block;
+}
+
 .site-footer {
   border-top: 1px solid #cccccc;
   margin-top: 14px;

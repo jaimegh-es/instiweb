@@ -1,5 +1,12 @@
 ---
 import { db } from "../../lib/firebase/server";
+import { groupCalendarByMonth, pickDisplayMonths } from "../../lib/calendar-helper";
+
+interface Props {
+  showAll?: boolean;
+}
+
+const { showAll = false } = Astro.props;
 
 interface EventItem {
   id: string;
@@ -22,64 +29,83 @@ try {
       detalles: data.details || "",
     };
   });
-  allEvents.sort((a, b) => a.fecha.localeCompare(b.fecha));
 } catch (error) {
   console.error("Error fetching events:", error);
 }
 
-const todayStr = new Date().toISOString().split("T")[0];
-const upcomingEvents = allEvents.filter((e) => e.fecha >= todayStr);
-const pastEvents = allEvents.filter((e) => e.fecha < todayStr).reverse();
-
-function formatFecha(iso: string): string {
-  if (!iso) return "";
-  try {
-    const [y, m, d] = iso.split("-").map(Number);
-    const dt = new Date(y, m - 1, d);
-    return dt.toLocaleDateString("es-ES", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  } catch {
-    return iso;
-  }
-}
+const monthGroups = groupCalendarByMonth(allEvents);
+const { visible: displayMonths, hasMore, totalMonths } = pickDisplayMonths(monthGroups, showAll, 2);
 ---
 
 <h2 id="eventos">Calendario de Eventos</h2>
-
-{upcomingEvents.length > 0 ? (
-  <div>
-    {upcomingEvents.map((ev) => (
-      <div class="card-event">
-        <div>
-          <span class="tag-green">{formatFecha(ev.fecha)}</span>
-          {ev.hora && <span class="tag">{ev.hora}</span>}
-        </div>
-        <div style="margin-top:4px;">
-          <strong>{ev.titulo}</strong>
-        </div>
-        {ev.detalles && (
-          <div class="muted" style="margin-top:4px;" set:html={ev.detalles} />
-        )}
-      </div>
-    ))}
-  </div>
-) : (
-  <p class="muted">No hay eventos próximos programados.</p>
+{!showAll && totalMonths > 0 && (
+  <p class="muted">
+    <a href="/m/eventos">Ver todos los meses ({totalMonths})</a>
+  </p>
 )}
 
-{pastEvents.length > 0 && (
-  <div style="margin-top:8px;">
-    <h3>Eventos anteriores ({pastEvents.length})</h3>
-    <ul class="muted">
-      {pastEvents.slice(0, 10).map((ev) => (
-        <li>
-          <strong>{formatFecha(ev.fecha)}</strong>: {ev.titulo}
-        </li>
-      ))}
-    </ul>
+{displayMonths.length > 0 ? (
+  <div>
+    {displayMonths.map((m) => (
+      <fieldset>
+        <legend>{m.label}</legend>
+
+        <table class="cal-grid">
+          <thead>
+            <tr>
+              <th>L</th>
+              <th>M</th>
+              <th>X</th>
+              <th>J</th>
+              <th>V</th>
+              <th>S</th>
+              <th>D</th>
+            </tr>
+          </thead>
+          <tbody>
+            {m.weeks.map((week) => (
+              <tr>
+                {week.map((cell) =>
+                  cell.day === null ? (
+                    <td class="cal-empty">&nbsp;</td>
+                  ) : cell.hasItem ? (
+                    <td class="cal-active">
+                      <a href={`#ev-${cell.dateStr}`}>{cell.day}</a>
+                    </td>
+                  ) : (
+                    <td>{cell.day}</td>
+                  )
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div>
+          {m.items.map((ev) => (
+            <div class="card-event" id={`ev-${ev.dateStr}`}>
+              <div>
+                <span class="tag">{ev.dayNum} {m.shortMonth}</span>
+                {ev.hora && <span class="tag">{ev.hora}</span>}
+              </div>
+              <div style="margin-top:3px;">
+                <strong>{ev.titulo}</strong>
+              </div>
+              {ev.detalles && (
+                <div class="muted" style="margin-top:3px;" set:html={ev.detalles} />
+              )}
+            </div>
+          ))}
+        </div>
+      </fieldset>
+    ))}
+
+    {!showAll && hasMore && (
+      <p>
+        <a href="/m/eventos" class="btn">Ver todos los meses de eventos ({totalMonths}) &rarr;</a>
+      </p>
+    )}
   </div>
+) : (
+  <p class="muted">No hay eventos programados.</p>
 )}

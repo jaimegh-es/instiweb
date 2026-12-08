@@ -1,0 +1,13 @@
+---
+import MobileLayout from "../../layouts/MobileLayout.astro";
+import CalendarioExamenes from "../../components/mobile/CalendarioExamenes.astro";
+import { verifyAdminSessionToken } from "../../lib/auth";
+
+const isAdmin = verifyAdminSessionToken(Astro.cookies.get("session")?.value);
+---
+
+<MobileLayout title="Todos los Exámenes | 2 Bach IES Sardiñeira" isAdmin={isAdmin}>
+  <p><a href="/m">&laquo; Volver al inicio</a></p>
+  <CalendarioExamenes showAll={true} />
+  <p><a href="/m">&laquo; Volver al inicio</a></p>
+</MobileLayout>

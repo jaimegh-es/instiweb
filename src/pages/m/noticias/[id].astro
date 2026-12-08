@@ -8,6 +8,14 @@ if (!id) {
   return Astro.redirect("/404");
 }
 
+function cleanClassicHtml(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?<\/style>/gi, "")
+    .replace(/\s(?:style|class)="[^"]*"/gi, "")
+    .replace(/\s(?:style|class)='[^']*'/gi, "");
+}
+
 let newsItem: { title: string; date: string; image: string; content: string } | null = null;
 try {
   const doc = await db.collection("news").doc(id).get();
@@ -21,7 +29,7 @@ try {
         year: "numeric",
       }),
       image: data.image || "",
-      content: data.content || "",
+      content: cleanClassicHtml(data.content || ""),
     };
   }
 } catch (error) {
