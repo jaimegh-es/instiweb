@@ -7,8 +7,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const url = new URL(context.request.url);
     const pathname = url.pathname;
 
+    const isMobileDashboard = pathname.startsWith('/m/dashboard');
+    const loginRedirect = isMobileDashboard ? '/m/login' : '/login';
+
     // Rutas protegidas
     if (pathname.startsWith('/dashboard') ||
+        isMobileDashboard ||
         pathname.startsWith('/api/absences') ||
         pathname.startsWith('/api/users') ||
         pathname.startsWith('/api/complaints') ||
@@ -22,7 +26,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
         const sessionCookie = context.cookies.get('session')?.value;
 
         if (!sessionCookie) {
-            return context.redirect('/login');
+            return context.redirect(loginRedirect);
         }
 
         if (verifyAdminSessionToken(sessionCookie)) {
@@ -59,7 +63,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
                     return context.redirect('/maintenance');
                 }
             } catch (error) {
-                return context.redirect('/login');
+                return context.redirect(loginRedirect);
             }
         }
     }
@@ -70,12 +74,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     response.headers.set('X-Frame-Options', 'DENY');
     response.headers.set('X-Content-Type-Options', 'nosniff');
     response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    response.headers.set('Content-Security-Policy', "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://apis.google.com https://www.gstatic.com https://vercel.live https://cdn.jsdelivr.net https://cdn-cookieyes.com https://www.clarity.ms; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://cdn-cookieyes.com; font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://*.googleusercontent.com https://vercel.com https://*.cookieyes.com https://cdn-cookieyes.com https://*.clarity.ms; connect-src 'self' https://api.github.com https://*.googleapis.com https://*.firebaseapp.com https://cdnjs.cloudflare.com https://fonts.gstatic.com https://vercel.live https://*.vercel.app https://cdn.jsdelivr.net https://apis.google.com https://www.gstatic.com https://*.google.com https://*.cookieyes.com https://cdn-cookieyes.com https://*.clarity.ms; frame-src 'self' https://*.firebaseapp.com https://vercel.live;");
 
     const isImage = /\.(jpg|jpeg|png|gif|svg|webp|avif|ico)$/i.test(pathname);
 
     if (isImage) {
         response.headers.set('Cache-Control', 'public, max-age=31536000, immutable');
-    } else if (!pathname.startsWith('/dashboard') && !pathname.startsWith('/api/')) {
+    } else if (!pathname.startsWith('/dashboard') && !isMobileDashboard && !pathname.startsWith('/api/')) {
         response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0');
         response.headers.set('Pragma', 'no-cache');
         response.headers.set('Expires', '0');

@@ -1,0 +1,91 @@
+---
+import MobileResourceLayout from "../../../layouts/MobileResourceLayout.astro";
+import { SCHEDULE } from "../../../data/schedule";
+
+const days = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
+const diaParam = Astro.url.searchParams.get("dia");
+const todayDay = new Date().getDay();
+const defaultDay = todayDay >= 1 && todayDay <= 5 ? todayDay : 1;
+const selectedDay = diaParam && Number(diaParam) >= 1 && Number(diaParam) <= 5 ? Number(diaParam) : defaultDay;
+const showAll = diaParam === "todos";
+
+const daysToRender = showAll ? [1, 2, 3, 4, 5] : [selectedDay];
+---
+
+<MobileResourceLayout title="Horario de clases" description="Digitalizado y siempre a mano (sin JavaScript).">
+  <div style="margin-bottom:10px;font-size:11px;line-height:1.8;">
+    <strong>Día:</strong>{" "}
+    {[1, 2, 3, 4, 5].map((d) => (
+      <>
+        <a
+          href={`/m/recursos/horario?dia=${d}`}
+          style={!showAll && selectedDay === d ? "font-weight:bold;color:#cc0000;text-decoration:underline;" : "font-weight:bold;"}
+        >
+          {days[d]}
+        </a>
+        {" | "}
+      </>
+    ))}
+    <a
+      href="/m/recursos/horario?dia=todos"
+      style={showAll ? "font-weight:bold;color:#cc0000;text-decoration:underline;" : "font-weight:bold;"}
+    >
+      Ver toda la semana
+    </a>
+  </div>
+
+  {daysToRender.map((dayIdx) => {
+    const daySchedule = SCHEDULE[dayIdx] || [];
+    return (
+      <fieldset>
+        <legend>{days[dayIdx]}</legend>
+        {daySchedule.length > 0 ? (
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width:28%;">Hora</th>
+                <th>Asignaturas</th>
+              </tr>
+            </thead>
+            <tbody>
+              {daySchedule.map((period) => (
+                <tr>
+                  <td>
+                    <strong>{period.start}</strong><br />
+                    <span class="muted">{period.end}</span>
+                  </td>
+                  <td>
+                    {period.isBreak ? (
+                      <span class="tag-green">Recreo / Descanso</span>
+                    ) : (
+                      <div>
+                        {period.block && (
+                          <div class="muted" style="margin-bottom:2px;">
+                            <em>{period.block}</em>
+                          </div>
+                        )}
+                        {period.subjects.map((sub, idx) => (
+                          <div style={idx > 0 ? "border-top:1px dashed #dddddd;padding-top:3px;margin-top:3px;" : ""}>
+                            <strong>{sub.name}</strong>
+                            {sub.room && <span class="tag">{sub.room}</span>}
+                            {sub.teacher && <div class="muted">{sub.teacher}</div>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p class="muted">No hay clases programadas.</p>
+        )}
+      </fieldset>
+    );
+  })}
+
+  <p class="muted">
+    Los bloques de modalidad y optativas se imparten en paralelo: cada alumno asiste únicamente a la materia que le corresponde según su matrícula.
+  </p>
+</MobileResourceLayout>

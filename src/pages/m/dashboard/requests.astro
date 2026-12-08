@@ -1,0 +1,104 @@
+---
+import MobileDashboardLayout from "../../../layouts/MobileDashboardLayout.astro";
+import { db } from "../../../lib/firebase/server";
+import { Timestamp } from "firebase-admin/firestore";
+
+const user = Astro.locals;
+let statusMsg = "";
+let errorMsg = "";
+
+if (Astro.request.method === "POST") {
+  try {
+    const formData = await Astro.request.formData();
+    const formType = String(formData.get("formType") || "");
+
+    if (formType === "complaint") {
+      const type = String(formData.get("type") || "general");
+      const teacher = String(formData.get("teacher") || "").trim();
+      const description = String(formData.get("description") || "").trim();
+
+      if (!description) {
+        errorMsg = "La descripción de la queja es obligatoria.";
+      } else {
+        await db.collection("complaints").add({
+          type,
+          teacher: teacher || null,
+          description,
+          createdBy: user.uid,
+          authorName: user.displayName || "Usuario",
+          createdAt: Timestamp.now(),
+          status: "pendiente",
+        });
+        statusMsg = "Queja/incidencia enviada.";
+      }
+    } else if (formType === "request") {
+      const title = String(formData.get("title") || "").trim();
+      const description = String(formData.get("description") || "").trim();
+
+      if (!title || !description) {
+        errorMsg = "Título y descripción son obligatorios.";
+      } else {
+        await db.collection("requests").add({
+          title,
+          description,
+          createdBy: user.uid,
+          authorName: user.displayName || "Usuario",
+          createdAt: Timestamp.now(),
+          status: "pendiente",
+          upvotes: 0,
+        });
+        statusMsg = "Solicitud pública enviada.";
+      }
+    }
+  } catch (err) {
+    console.error("Requests POST error:", err);
+    errorMsg = "Error al enviar el formulario.";
+  }
+}
+---
+
+<MobileDashboardLayout title="Quejas y Solicitudes" currentPath="/m/dashboard/requests">
+  {statusMsg && <div class="alert-ok">{statusMsg}</div>}
+  {errorMsg && <div class="alert-err">{errorMsg}</div>}
+
+  <h2>Enviar Queja o Incidencia</h2>
+  <fieldset>
+    <legend>Queja privada</legend>
+    <form method="POST" action="/m/dashboard/requests">
+      <input type="hidden" name="formType" value="complaint" />
+      <div class="form-row">
+        <label for="c-type">Tipo:</label>
+        <select id="c-type" name="type">
+          <option value="general">Incidencia general</option>
+          <option value="disrespect">Falta de respeto / trato</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="c-teacher">Profesor/a (opcional):</label>
+        <input type="text" id="c-teacher" name="teacher" />
+      </div>
+      <div class="form-row">
+        <label for="c-desc">Descripción:</label>
+        <textarea id="c-desc" name="description" rows="4" required></textarea>
+      </div>
+      <button type="submit" class="btn">Enviar queja</button>
+    </form>
+  </fieldset>
+
+  <h2>Enviar Solicitud Pública</h2>
+  <fieldset>
+    <legend>Nueva solicitud</legend>
+    <form method="POST" action="/m/dashboard/requests">
+      <input type="hidden" name="formType" value="request" />
+      <div class="form-row">
+        <label for="r-title">Título:</label>
+        <input type="text" id="r-title" name="title" required />
+      </div>
+      <div class="form-row">
+        <label for="r-desc">Descripción:</label>
+        <textarea id="r-desc" name="description" rows="4" required></textarea>
+      </div>
+      <button type="submit" class="btn">Enviar solicitud</button>
+    </form>
+  </fieldset>
+</MobileDashboardLayout>

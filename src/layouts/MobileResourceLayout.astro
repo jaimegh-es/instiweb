@@ -1,0 +1,23 @@
+---
+import MobileLayout from "./MobileLayout.astro";
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title = "Recurso", description = "" } = Astro.props;
+---
+
+<MobileLayout title={`${title} | 2 Bach IES Sardiñeira`}>
+  <p><a href="/m#enlaces">&laquo; Volver a recursos</a> | <a href="/m">Inicio</a></p>
+
+  <div class="card">
+    <h1>{title}</h1>
+    {description && <p class="muted">{description}</p>}
+    <hr style="border:0;border-top:1px solid #cccccc;margin:8px 0;" />
+    <slot />
+  </div>
+
+  <p><a href="/m#enlaces">&laquo; Volver a recursos</a> | <a href="/m">Inicio</a></p>
+</MobileLayout>

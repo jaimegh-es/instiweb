@@ -1,0 +1,38 @@
+---
+import MobileNewsLayout from "../../../layouts/MobileNewsLayout.astro";
+import { db } from "../../../lib/firebase/server";
+
+const { id } = Astro.params;
+
+if (!id) {
+  return Astro.redirect("/404");
+}
+
+let newsItem: { title: string; date: string; image: string; content: string } | null = null;
+try {
+  const doc = await db.collection("news").doc(id).get();
+  if (doc.exists) {
+    const data = doc.data();
+    newsItem = {
+      title: data.title,
+      date: new Date(data.date).toLocaleDateString("es-ES", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+      image: data.image || "",
+      content: data.content || "",
+    };
+  }
+} catch (error) {
+  console.error("Error fetching news item:", error);
+}
+
+if (!newsItem) {
+  return Astro.redirect("/404");
+}
+---
+
+<MobileNewsLayout title={newsItem.title} publishDate={newsItem.date} heroImage={newsItem.image}>
+  <div set:html={newsItem.content} />
+</MobileNewsLayout>

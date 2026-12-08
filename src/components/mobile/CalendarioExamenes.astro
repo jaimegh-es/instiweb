@@ -1,0 +1,107 @@
+---
+import { db } from "../../lib/firebase/server";
+
+interface ExamItem {
+  id: string;
+  fecha: string;
+  asignatura: string;
+  titulo: string | null;
+  hora: string;
+  aula: string;
+  detalles: string;
+}
+
+let allExams: ExamItem[] = [];
+try {
+  const snapshot = await db.collection("calendar_events").where("type", "==", "exam").get();
+  allExams = snapshot.docs.map((doc: any) => {
+    const data = doc.data();
+    return {
+      id: doc.id,
+      fecha: data.date || "",
+      asignatura: data.subject || "Asignatura",
+      titulo: data.title || null,
+      hora: data.time || "",
+      aula: data.classroom || "B1B",
+      detalles: data.details || "",
+    };
+  });
+  allExams.sort((a, b) => a.fecha.localeCompare(b.fecha));
+} catch (error) {
+  console.error("Error fetching exams:", error);
+}
+
+const todayStr = new Date().toISOString().split("T")[0];
+const upcomingExams = allExams.filter((e) => e.fecha >= todayStr);
+const pastExams = allExams.filter((e) => e.fecha < todayStr).reverse();
+
+function formatFecha(iso: string): string {
+  if (!iso) return "";
+  try {
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString("es-ES", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+  } catch {
+    return iso;
+  }
+}
+
+const cursoInicio = new Date("2026-09-11");
+const cursoFin = new Date("2027-06-20");
+const hoy = new Date();
+const totalDias = Math.ceil((cursoFin.getTime() - cursoInicio.getTime()) / (1000 * 60 * 60 * 24));
+const diasTranscurridos = Math.ceil((hoy.getTime() - cursoInicio.getTime()) / (1000 * 60 * 60 * 24));
+const porcentajeProgreso = Math.max(0, Math.min(100, Math.round((diasTranscurridos / totalDias) * 100)));
+---
+
+<h2 id="examenes">Calendario de Exámenes</h2>
+<p class="muted">
+  Progreso del curso: <strong>{porcentajeProgreso}%</strong> ·
+  <a href="/api/exams.ics">Descargar calendario (.ics)</a>
+</p>
+<div class="progress-wrap">
+  <div class="progress-fill" style={`width:${porcentajeProgreso}%;`}></div>
+</div>
+
+<h3>Próximos exámenes ({upcomingExams.length})</h3>
+{upcomingExams.length > 0 ? (
+  <div>
+    {upcomingExams.map((ex) => (
+      <div class="card-exam">
+        <div>
+          <span class="tag">{formatFecha(ex.fecha)}</span>
+          {ex.hora && <span class="tag">{ex.hora}</span>}
+          {ex.aula && <span class="muted">Aula: {ex.aula}</span>}
+        </div>
+        <div style="margin-top:4px;">
+          <strong>{ex.asignatura}</strong>
+          {ex.titulo && <span> — {ex.titulo}</span>}
+        </div>
+        {ex.detalles && (
+          <div class="muted" style="margin-top:4px;" set:html={ex.detalles} />
+        )}
+      </div>
+    ))}
+  </div>
+) : (
+  <p class="muted">No hay exámenes próximos programados.</p>
+)}
+
+{pastExams.length > 0 && (
+  <div style="margin-top:8px;">
+    <h3>Exámenes anteriores ({pastExams.length})</h3>
+    <ul class="muted">
+      {pastExams.slice(0, 15).map((ex) => (
+        <li>
+          <strong>{formatFecha(ex.fecha)}</strong>: {ex.asignatura}
+          {ex.titulo ? ` (${ex.titulo})` : ""}
+        </li>
+      ))}
+    </ul>
+  </div>
+)}

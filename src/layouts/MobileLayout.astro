@@ -1,0 +1,76 @@
+---
+import "../styles/mobile.css";
+
+interface Props {
+  title?: string;
+  description?: string;
+  subtitle?: string;
+  isAdmin?: boolean;
+}
+
+const {
+  title = "2 Bach IES Sardiñeira (S60)",
+  description = "Información, noticias, exámenes y eventos de 2º Bachillerato. Versión ligera compatible con Nokia E51 y navegadores clásicos.",
+  subtitle = "Noticias, exámenes, eventos y recursos · Versión Nokia E51",
+  isAdmin = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+  </head>
+  <body>
+    <div class="page">
+      <div class="site-header">
+        <table cellpadding="0" cellspacing="0" border="0">
+          <tr>
+            <td style="padding-right:8px;vertical-align:middle;">
+              <a href="/m">
+                <img
+                  src="/favicon.svg"
+                  alt="2Bach"
+                  width="36"
+                  height="36"
+                  style="display:block;border:1px solid #888888;background:#ffffff;padding:2px;"
+                />
+              </a>
+            </td>
+            <td style="vertical-align:middle;">
+              <a class="site-title" href="/m">2 Bach IES Sardiñeira</a>
+              <div class="site-sub">{subtitle}</div>
+            </td>
+          </tr>
+        </table>
+        <div class="site-nav">
+          <a href="/m">Inicio</a> |
+          <a href="/m#noticias">Noticias</a> |
+          <a href="/m#examenes">Exámenes</a> |
+          <a href="/m#eventos">Eventos</a> |
+          <a href="/m/recursos/horario">Horario</a> |
+          <a href="/m#enlaces">Recursos</a> |
+          {isAdmin ? (
+            <a href="/m/dashboard/admin">Admin</a>
+          ) : (
+            <a href="/m/login">Admin</a>
+          )}
+        </div>
+      </div>
+
+      <slot />
+
+      <div class="site-footer">
+        <strong>2 Bach IES Sardiñeira</strong> · <a href="/">Versión completa</a> ·
+        <a href="/legal">Aviso legal</a> |
+        <a href="/privacy">Privacidad</a>
+        <div class="muted" style="margin-top:3px;">
+          Este sitio web no depende del centro educativo ni utiliza sus recursos o imagen corporativa.
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

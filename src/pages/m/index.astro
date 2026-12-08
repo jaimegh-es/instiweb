@@ -1,0 +1,64 @@
+---
+import MobileLayout from "../../layouts/MobileLayout.astro";
+import NewsSection from "../../components/mobile/NewsSection.astro";
+import CalendarioExamenes from "../../components/mobile/CalendarioExamenes.astro";
+import Eventos from "../../components/mobile/Eventos.astro";
+import LinksSection from "../../components/mobile/LinksSection.astro";
+import { db } from "../../lib/firebase/server";
+import { verifyAdminSessionToken } from "../../lib/auth";
+
+const sessionCookie = Astro.cookies.get("session")?.value;
+const isAdmin = verifyAdminSessionToken(sessionCookie);
+
+const todayStr = new Date().toISOString().split("T")[0];
+let upcomingExamCount = 0;
+let upcomingEventCount = 0;
+let newsCount = 0;
+
+try {
+  const [examsSnap, eventsSnap, newsSnap] = await Promise.all([
+    db.collection("calendar_events").where("type", "==", "exam").where("date", ">=", todayStr).get(),
+    db.collection("calendar_events").where("type", "==", "event").where("date", ">=", todayStr).get(),
+    db.collection("news").get(),
+  ]);
+  upcomingExamCount = examsSnap.size;
+  upcomingEventCount = eventsSnap.size;
+  newsCount = newsSnap.size;
+} catch (error) {
+  console.error("Error fetching summary counts:", error);
+}
+---
+
+<MobileLayout isAdmin={isAdmin}>
+  <fieldset>
+    <legend>Bienvenidos a 2º Bachillerato</legend>
+    <p>
+      Portal ligero de noticias, calendario de exámenes, eventos y recursos para
+      <strong>2º Bach IES Sardiñeira</strong>. Diseñado para cargar rápido en
+      <strong>Nokia E51 (S60)</strong>, Opera Mini y pantallas pequeñas, sin JavaScript pesado.
+    </p>
+    <p style="margin-bottom:0;">
+      <span class="tag">Exámenes próximos: {upcomingExamCount}</span>
+      {" "}
+      <span class="tag-green">Eventos próximos: {upcomingEventCount}</span>
+      {" "}
+      <span class="tag">Noticias: {newsCount}</span>
+    </p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Acceso rápido</legend>
+    <ul>
+      <li><a href="/m#noticias"><strong>Últimas noticias</strong></a></li>
+      <li><a href="/m#examenes"><strong>Calendario de exámenes</strong></a> · <a href="/api/exams.ics">Suscripción .ics</a></li>
+      <li><a href="/m#eventos"><strong>Eventos del curso</strong></a></li>
+      <li><a href="/m/recursos/horario"><strong>Horario de clases</strong></a></li>
+      <li><a href="/m#enlaces"><strong>Guías y normativa</strong></a></li>
+    </ul>
+  </fieldset>
+
+  <NewsSection />
+  <CalendarioExamenes />
+  <Eventos />
+  <LinksSection />
+</MobileLayout>

@@ -1,80 +1,20 @@
 ---
-import DashboardLayout from "../../layouts/DashboardLayout.astro";
-import { db } from "../../lib/firebase/server";
+import DashboardLayout from '../../layouts/DashboardLayout.astro';
+import SearchStats from '../../components/SearchStats.astro';
+import { db } from '../../lib/firebase/server';
 import { Timestamp } from "firebase-admin/firestore";
 
-const q = (Astro.url.searchParams.get("q") || "").trim().toLowerCase();
+const user = Astro.locals;
+const isAdmin = user.role === 'admin';
 
-let absences: any[] = [];
-try {
-  const snapshot = await db.collection("absences").orderBy("date", "desc").get();
-  absences = snapshot.docs.map((doc: any) => {
-    const d = doc.data();
-    const dt = d.date instanceof Timestamp ? d.date.toDate() : new Date(d.date);
-    return {
-      id: doc.id,
-      teacher: d.teacher || "Desconocido",
-      subject: d.subject || "Sin asignatura",
-      dateFormatted: dt.toLocaleDateString("es-ES"),
-    };
-  });
-} catch (err) {
-  console.error("Stats load error:", err);
-}
-
-const filtered = q
-  ? absences.filter(
-      (a) =>
-        a.teacher.toLowerCase().includes(q) ||
-        a.subject.toLowerCase().includes(q)
-    )
-  : absences;
-
-const byTeacher: Record<string, number> = {};
-filtered.forEach((a) => {
-  byTeacher[a.teacher] = (byTeacher[a.teacher] || 0) + 1;
-});
-const teacherStats = Object.entries(byTeacher).sort((a, b) => b[1] - a[1]);
+const snapshot = await db.collection("absences").orderBy("date", "asc").get();
+const absences = snapshot.docs.map(doc => ({
+  id: doc.id,
+  ...doc.data(),
+  date: doc.data().date instanceof Timestamp ? doc.data().date.toDate().toISOString() : new Date(doc.data().date).toISOString(),
+}));
 ---
 
 <DashboardLayout title="Estadísticas" currentPath="/dashboard/stats">
-  <h2>Estadísticas de Ausencias</h2>
-
-  <fieldset>
-    <legend>Buscar</legend>
-    <form method="GET" action="/dashboard/stats">
-      <div class="form-row">
-        <label for="q">Profesor o asignatura:</label>
-        <input type="text" id="q" name="q" value={Astro.url.searchParams.get("q") || ""} placeholder="Ej: Matemáticas" />
-      </div>
-      <button type="submit" class="btn">Filtrar</button>
-      {q && (
-        <>
-          {" "}
-          <a href="/dashboard/stats" class="btn-secondary">Limpiar</a>
-        </>
-      )}
-    </form>
-  </fieldset>
-
-  <p>Total de ausencias mostradas: <strong>{filtered.length}</strong></p>
-
-  {teacherStats.length > 0 && (
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Profesor/a</th>
-          <th>Ausencias</th>
-        </tr>
-      </thead>
-      <tbody>
-        {teacherStats.map(([teacher, count]) => (
-          <tr>
-            <td>{teacher}</td>
-            <td><strong>{count}</strong></td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
+    <SearchStats absences={absences} isAdmin={isAdmin} />
 </DashboardLayout>

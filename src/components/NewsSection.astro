@@ -1,61 +1,72 @@
 ---
+import NewsCard from "./NewsCard.astro";
 import { db } from "../lib/firebase/server";
 
-interface NewsItem {
-  id: string;
-  title: string;
-  image: string;
-  description: string;
-  link: string;
-  dateFormatted: string;
-}
-
-let news: NewsItem[] = [];
+let news = [];
 try {
   const snapshot = await db.collection("news").orderBy("date", "desc").get();
-  news = snapshot.docs.map((doc: any) => {
-    const data = doc.data();
-    let dateFormatted = data.date || "";
-    try {
-      dateFormatted = new Date(data.date).toLocaleDateString("es-ES", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      });
-    } catch {}
-    return {
-      id: doc.id,
-      title: data.title || "Sin título",
-      image: data.image || "",
-      description: data.description || "",
-      link: `/noticias/${doc.id}`,
-      dateFormatted,
-    };
+  news = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        title: data.title,
+        image: data.image,
+        description: data.description,
+        link: `/noticias/${doc.id}`,
+        date: new Date(data.date).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+      };
   });
 } catch (error) {
   console.error("Error fetching news:", error);
 }
 ---
 
-<h2 id="noticias">Últimas Noticias</h2>
-{news.length > 0 ? (
-  <div>
-    {news.map((item) => (
-      <div class="card">
-        <div style="margin-bottom:4px;">
-          <a class="card-title" href={item.link}>{item.title}</a>
-          {" "}
-          <span class="tag">{item.dateFormatted}</span>
-        </div>
-        {item.description && (
-          <p style="margin-bottom:4px;">{item.description}</p>
+<section class="news-section" id="noticias">
+    <div class="container">
+        <h2 class="section-title">Últimas Noticias</h2>
+        {news.length > 0 ? (
+            <div class="news-grid">
+                {news.map((item) => <NewsCard item={item} />)}
+            </div>
+        ) : (
+            <p style="text-align: center; color: #64748b;">No hay noticias recientes.</p>
         )}
-        <div class="muted">
-          <a href={item.link}>Leer noticia completa &rarr;</a>
-        </div>
-      </div>
-    ))}
-  </div>
-) : (
-  <p class="muted">No hay noticias recientes.</p>
-)}
+    </div>
+</section>
+
+<style>
+    .news-section {
+        padding: 80px 20px;
+        background: #f8fafc;
+    }
+
+    .container {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
+
+    .section-title {
+        font-size: 2.5rem;
+        font-weight: 700;
+        color: #2000ad;
+        text-align: center;
+        margin-bottom: 48px;
+    }
+
+    .news-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 32px;
+        padding: 0 16px;
+    }
+
+    @media (max-width: 768px) {
+        .section-title {
+            font-size: 2rem;
+        }
+
+        .news-section {
+            padding: 60px 20px;
+        }
+    }
+</style>

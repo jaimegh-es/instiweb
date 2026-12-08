@@ -1,0 +1,34 @@
+---
+import MobileLayout from "./MobileLayout.astro";
+
+interface Props {
+  title: string;
+  publishDate?: string;
+  heroImage?: string;
+}
+
+const { title, publishDate, heroImage } = Astro.props;
+---
+
+<MobileLayout title={`${title} | 2 Bach IES Sardiñeira`}>
+  <p><a href="/m#noticias">&laquo; Volver a noticias</a></p>
+
+  <div class="card">
+    <h1>{title}</h1>
+    {publishDate && <div class="muted" style="margin-bottom:6px;">Publicado: {publishDate}</div>}
+    {heroImage && (
+      <div style="margin-bottom:8px;">
+        <img
+          src={heroImage.startsWith('/') || heroImage.startsWith('http') ? heroImage : `/${heroImage}`}
+          alt={title}
+          style="max-width:100%;height:auto;border:1px solid #cccccc;"
+        />
+      </div>
+    )}
+    <div class="article-body">
+      <slot />
+    </div>
+  </div>
+
+  <p><a href="/m#noticias">&laquo; Volver a noticias</a> | <a href="/m">Ir al inicio</a></p>
+</MobileLayout>

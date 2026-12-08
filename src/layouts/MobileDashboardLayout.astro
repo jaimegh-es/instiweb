@@ -1,0 +1,48 @@
+---
+import MobileLayout from "./MobileLayout.astro";
+
+interface Props {
+  title: string;
+  currentPath: string;
+}
+
+const { title, currentPath } = Astro.props;
+const user = Astro.locals;
+const isAdmin = user.role === "admin";
+
+const tabs = [
+  { name: "Panel Admin", path: "/m/dashboard/admin", adminOnly: true },
+  { name: "Resumen / Ausencias", path: "/m/dashboard", adminOnly: false },
+  { name: "Reportar Ausencia", path: "/m/dashboard/report", adminOnly: true },
+  { name: "Quejas y Solicitudes", path: "/m/dashboard/requests", adminOnly: false },
+  { name: "Estadísticas", path: "/m/dashboard/stats", adminOnly: false },
+];
+---
+
+<MobileLayout title={`${title} | Administración`} subtitle="Panel de Administración · Compatible Nokia E51" isAdmin={isAdmin}>
+  <fieldset>
+    <legend>Sesión activa</legend>
+    <div>
+      Conectado como: <strong>{user.displayName || user.email || "Administrador"}</strong>
+      {isAdmin && <span class="tag">admin</span>}
+      · <a href="/api/auth/signout?next=/m">Cerrar sesión</a>
+    </div>
+    <div style="margin-top:6px;font-size:11px;line-height:1.7;">
+      {tabs
+        .filter((t) => !t.adminOnly || isAdmin)
+        .map((tab, idx, arr) => (
+          <>
+            <a
+              href={tab.path}
+              style={currentPath === tab.path ? "font-weight:bold;color:#cc0000;text-decoration:underline;" : "font-weight:bold;"}
+            >
+              {tab.name}
+            </a>
+            {idx < arr.length - 1 ? " | " : ""}
+          </>
+        ))}
+    </div>
+  </fieldset>
+
+  <slot />
+</MobileLayout>

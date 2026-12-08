@@ -1,0 +1,76 @@
+---
+import MobileDashboardLayout from "../../../layouts/MobileDashboardLayout.astro";
+import { db } from "../../../lib/firebase/server";
+import { Timestamp } from "firebase-admin/firestore";
+
+const user = Astro.locals;
+if (user.role !== "admin") {
+  return Astro.redirect("/m/dashboard");
+}
+
+let statusMsg = "";
+let errorMsg = "";
+
+if (Astro.request.method === "POST") {
+  try {
+    const formData = await Astro.request.formData();
+    const teacher = String(formData.get("teacher") || "").trim();
+    const subject = String(formData.get("subject") || "").trim();
+    const dateStr = String(formData.get("date") || "").trim();
+
+    if (!teacher || !subject || !dateStr) {
+      errorMsg = "Todos los campos son obligatorios.";
+    } else {
+      const absenceDate = new Date(dateStr);
+      if (isNaN(absenceDate.getTime())) {
+        errorMsg = "Fecha no válida.";
+      } else {
+        await db.collection("absences").add({
+          teacher,
+          subject,
+          date: Timestamp.fromDate(absenceDate),
+          createdBy: user.uid,
+          createdAt: Timestamp.now(),
+        });
+        statusMsg = "Ausencia registrada correctamente.";
+      }
+    }
+  } catch (err) {
+    console.error("Error saving absence:", err);
+    errorMsg = "Error al guardar la ausencia.";
+  }
+}
+
+const todayIso = new Date().toISOString().split("T")[0];
+---
+
+<MobileDashboardLayout title="Reportar Ausencia" currentPath="/m/dashboard/report">
+  <h2>Reportar Ausencia de Profesorado</h2>
+
+  {statusMsg && <div class="alert-ok">{statusMsg}</div>}
+  {errorMsg && <div class="alert-err">{errorMsg}</div>}
+
+  <fieldset>
+    <legend>Nueva ausencia</legend>
+    <form method="POST" action="/m/dashboard/report">
+      <div class="form-row">
+        <label for="ab-teacher">Profesor/a:</label>
+        <input type="text" id="ab-teacher" name="teacher" required placeholder="Nombre del profesor/a" />
+      </div>
+
+      <div class="form-row">
+        <label for="ab-subject">Asignatura:</label>
+        <input type="text" id="ab-subject" name="subject" required placeholder="Ej: Matemáticas II" />
+      </div>
+
+      <div class="form-row">
+        <label for="ab-date">Fecha:</label>
+        <input type="date" id="ab-date" name="date" required value={todayIso} />
+      </div>
+
+      <button type="submit" class="btn">Registrar ausencia</button>
+      {" "}
+      <a href="/m/dashboard" class="btn-secondary">Ver ausencias</a>
+    </form>
+  </fieldset>
+</MobileDashboardLayout>

@@ -1,0 +1,101 @@
+---
+import MobileDashboardLayout from "../../../layouts/MobileDashboardLayout.astro";
+import { db } from "../../../lib/firebase/server";
+import { Timestamp } from "firebase-admin/firestore";
+
+const user = Astro.locals;
+const isAdmin = user.role === "admin";
+
+if (Astro.request.method === "POST" && isAdmin) {
+  const formData = await Astro.request.formData();
+  const action = String(formData.get("action") || "");
+  if (action === "delete_absence") {
+    const id = String(formData.get("id") || "").trim();
+    if (id) {
+      await db.collection("absences").doc(id).delete();
+    }
+  }
+}
+
+let absences: any[] = [];
+let showRequests = false;
+let requests: any[] = [];
+
+try {
+  const snapshot = await db.collection("absences").orderBy("date", "desc").get();
+  absences = snapshot.docs.map((doc: any) => {
+    const d = doc.data();
+    const dt = d.date instanceof Timestamp ? d.date.toDate() : new Date(d.date);
+    return {
+      id: doc.id,
+      teacher: d.teacher || "",
+      subject: d.subject || "",
+      dateFormatted: dt.toLocaleDateString("es-ES", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+    };
+  });
+
+  const configDoc = await db.collection("config").doc("dashboard").get();
+  showRequests = configDoc.exists ? Boolean(configDoc.data()?.showRequests) : false;
+
+  if (showRequests) {
+    const reqSnapshot = await db.collection("requests").orderBy("createdAt", "desc").limit(10).get();
+    requests = reqSnapshot.docs.map((doc: any) => ({
+      id: doc.id,
+      ...doc.data(),
+      createdAtFormatted: doc.data().createdAt?.toDate ? doc.data().createdAt.toDate().toLocaleDateString("es-ES") : "",
+    }));
+  }
+} catch (err) {
+  console.error("Dashboard index error:", err);
+}
+---
+
+<MobileDashboardLayout title="Resumen" currentPath="/m/dashboard">
+  <h2>Ausencias de Profesorado ({absences.length})</h2>
+  {isAdmin && (
+    <p><a href="/m/dashboard/report" class="btn">+ Reportar ausencia</a></p>
+  )}
+
+  {absences.length > 0 ? (
+    <div>
+      {absences.map((ab) => (
+        <div class="card">
+          <div>
+            <span class="tag">{ab.dateFormatted}</span>
+            {" "}
+            <strong>{ab.teacher}</strong>
+          </div>
+          <div class="muted" style="margin:3px 0;">Asignatura: {ab.subject}</div>
+          {isAdmin && (
+            <form method="POST" action="/m/dashboard" style="display:inline;">
+              <input type="hidden" name="action" value="delete_absence" />
+              <input type="hidden" name="id" value={ab.id} />
+              <button type="submit" class="btn-danger">Borrar</button>
+            </form>
+          )}
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p class="muted">No hay ausencias registradas.</p>
+  )}
+
+  {showRequests && requests.length > 0 && (
+    <div>
+      <h2>Solicitudes Recientes</h2>
+      {requests.map((r) => (
+        <div class="card">
+          <div>
+            <strong>{r.title}</strong> <span class="tag">{r.status || "pendiente"}</span>
+          </div>
+          <div class="muted">{r.createdAtFormatted} · Por: {r.authorName || "Anónimo"}</div>
+          <p style="margin:4px 0 0 0;">{r.description}</p>
+        </div>
+      ))}
+    </div>
+  )}
+</MobileDashboardLayout>

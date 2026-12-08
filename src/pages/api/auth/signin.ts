@@ -3,23 +3,31 @@ import { auth, db } from "../../../lib/firebase/server";
 import { ADMIN_EMAIL } from "../../../lib/constants";
 import { createAdminSessionToken, getAdminPassword, verifyAdminPassword } from "../../../lib/auth";
 
+function safeRelativePath(value: string, fallback: string): string {
+  if (value.startsWith("/") && !value.startsWith("//")) return value;
+  return fallback;
+}
+
 export const POST: APIRoute = async ({ request, cookies, redirect }) => {
   const contentType = request.headers.get("content-type") || "";
   const url = new URL(request.url);
   const isHttps = url.protocol === "https:";
 
-  // Standard HTML form login with ADMIN_PASSWORD (Nokia E51 / zero-JS compatible)
   if (!contentType.includes("application/json")) {
+    let loginPath = "/m/login";
+    let nextPath = "/m/dashboard/admin";
     try {
       const formData = await request.formData();
       const password = String(formData.get("password") || "");
+      nextPath = safeRelativePath(String(formData.get("next") || ""), "/m/dashboard/admin");
+      loginPath = safeRelativePath(String(formData.get("loginPath") || ""), "/m/login");
 
       if (!getAdminPassword()) {
-        return redirect("/login?error=unconfigured");
+        return redirect(`${loginPath}?error=unconfigured`);
       }
 
       if (!verifyAdminPassword(password)) {
-        return redirect("/login?error=invalid");
+        return redirect(`${loginPath}?error=invalid`);
       }
 
       const token = createAdminSessionToken();
@@ -31,14 +39,13 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
         maxAge: 60 * 60 * 24 * 7,
       });
 
-      return redirect("/dashboard/admin");
+      return redirect(nextPath);
     } catch (error) {
       console.error("Error in password signin:", error);
-      return redirect("/login?error=server");
+      return redirect(`${loginPath}?error=server`);
     }
   }
 
-  // Legacy JSON idToken login (Firebase Auth)
   try {
     const { idToken } = await request.json();
     if (!idToken) {
@@ -84,7 +91,7 @@ export const POST: APIRoute = async ({ request, cookies, redirect }) => {
       path: "/",
       httpOnly: true,
       secure: isHttps,
-      sameSite: "lax",
+      sameSite: "strict",
       maxAge: expiresIn / 1000,
     });
 

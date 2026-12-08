@@ -1,0 +1,50 @@
+---
+import MobileLayout from "../../layouts/MobileLayout.astro";
+import { verifyAdminSessionToken } from "../../lib/auth";
+
+const sessionCookie = Astro.cookies.get("session")?.value;
+if (verifyAdminSessionToken(sessionCookie)) {
+  return Astro.redirect("/m/dashboard/admin");
+}
+
+const errorParam = Astro.url.searchParams.get("error");
+let errorMsg = "";
+if (errorParam === "invalid") {
+  errorMsg = "Contraseña incorrecta.";
+} else if (errorParam === "unconfigured") {
+  errorMsg = "ADMIN_PASSWORD no está configurada en las variables de entorno del servidor.";
+} else if (errorParam === "server") {
+  errorMsg = "Error interno al iniciar sesión.";
+}
+---
+
+<MobileLayout title="Acceso Admin | 2 Bach IES Sardiñeira" subtitle="Acceso de Administración (S60)">
+  <fieldset>
+    <legend>Iniciar sesión como Administrador</legend>
+    <p class="muted">
+      Introduce la contraseña de administrador para gestionar exámenes, eventos, noticias y ausencias.
+    </p>
+
+    {errorMsg && <div class="alert-err">{errorMsg}</div>}
+
+    <form method="POST" action="/api/auth/signin">
+      <input type="hidden" name="next" value="/m/dashboard/admin" />
+      <input type="hidden" name="loginPath" value="/m/login" />
+      <div class="form-row">
+        <label for="password">Contraseña:</label>
+        <input
+          type="password"
+          name="password"
+          id="password"
+          required
+          autocomplete="current-password"
+        />
+      </div>
+      <div>
+        <button type="submit" class="btn">Entrar</button>
+        {" "}
+        <a href="/m" class="btn-secondary">Volver al inicio</a>
+      </div>
+    </form>
+  </fieldset>
+</MobileLayout>

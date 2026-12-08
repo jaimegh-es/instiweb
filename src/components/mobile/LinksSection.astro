@@ -1,0 +1,98 @@
+---
+const mdResources = Object.entries(import.meta.glob("../../pages/recursos/*.md", { eager: true })).map(([path, res]: any) => ({
+  ...res,
+  slug: path.split("/").pop().replace(".md", ""),
+}));
+
+const astroResources = [
+  {
+    url: "/m/recursos/horario",
+    title: "Horario de clases",
+    description: "Consulta el horario oficial actualizado por día.",
+  },
+  {
+    url: "/m/recursos/calendarioescolar",
+    title: "Calendario Escolar",
+    description: "Festivos y días no lectivos del curso.",
+  },
+];
+
+const externalLinks = [
+  {
+    url: "https://www.edu.xunta.gal/centros/iessardineira/system/files/u160/curso2025_26/directiva/NOF%20actualizado%202025_26.pdf",
+    title: "Normas de organización y funcionamiento (NOF)",
+    description: "Normativa vigente.",
+  },
+  {
+    url: "https://www.edu.xunta.gal/centros/iessardineira/system/files/u2/curso2024_25/directiva/Plan%20de%20convivencia%20IES%20A%20Sardin%CC%83eira.pdf",
+    title: "Plan de convivencia",
+    description: "Modificaciones al NOF.",
+  },
+];
+
+interface Resource {
+  url: string;
+  title: string;
+  description: string;
+  isExternal: boolean;
+}
+
+const internalResources: Resource[] = [
+  ...mdResources
+    .filter((res: any) => res.slug !== "ejemplo-guia")
+    .map((res: any) => ({
+      url: `/m/recursos/${res.slug}`,
+      title: res.frontmatter?.title || "Recurso",
+      description: res.frontmatter?.description || "",
+      isExternal: false,
+    })),
+  ...astroResources.map((r) => ({ ...r, isExternal: false })),
+];
+
+const allResources: Resource[] = [
+  ...internalResources,
+  ...externalLinks.map((l) => ({ ...l, isExternal: true })),
+];
+
+const categoryDefs: { name: string; urls: string[] }[] = [
+  {
+    name: "Horarios y calendario",
+    urls: ["/m/recursos/horario", "/m/recursos/calendarioescolar"],
+  },
+  {
+    name: "Guías y derechos del alumnado",
+    urls: ["/m/recursos/aplazo-examen", "/m/recursos/beber-agua", "/m/recursos/convocamoshuelga"],
+  },
+];
+
+const assignedUrls = new Set(categoryDefs.flatMap((c) => c.urls));
+
+const categories = [
+  ...categoryDefs.map((def) => ({
+    name: def.name,
+    resources: allResources.filter((r) => def.urls.includes(r.url)),
+  })),
+  {
+    name: "Normativa y otros enlaces",
+    resources: allResources.filter((r) => !assignedUrls.has(r.url)),
+  },
+].filter((c) => c.resources.length > 0);
+---
+
+<h2 id="enlaces">Recursos y Enlaces Útiles</h2>
+{categories.map((cat) => (
+  <fieldset>
+    <legend>{cat.name}</legend>
+    <ul>
+      {cat.resources.map((res) => (
+        <li>
+          <a href={res.url} target={res.isExternal ? "_blank" : undefined}>
+            <strong>{res.title}</strong>
+          </a>
+          {res.isExternal && <span class="muted"> [PDF/Externo]</span>}
+          {res.description && <span class="muted"> — {res.description}</span>}
+        </li>
+      ))}
+    </ul>
+  </fieldset>
+))}
